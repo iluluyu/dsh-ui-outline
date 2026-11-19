@@ -497,7 +497,7 @@
 <main>
   <p class="lede">⌘F 结果列表：编号怎么标，命中怎么排</p>
   <p class="sub">
-    两处已经定了方向：<b>①</b> <code class="inline">#12</code> 这个写法留下，去掉那块灰底（下方 L2 就是它）；<b>②</b> 列表改升序 + 就近定位——站在第 6 轮，第一行是临近的 <code class="inline">#5</code>，往下 <code class="inline">#7 #9</code>，更早的 <code class="inline">#3 #2</code> 滚到视口上方（下方 O5）。调研与规格见 <code class="inline">docs/search-result-order-research.md</code>。
+    两处已经定了方向：<b>①</b> <code class="inline">#12</code> 这个写法留下，去掉那块灰底（下方 L2 就是它）；<b>②</b> 列表改升序 + 就近定位——站在第 6 轮，第一行是临近的 <code class="inline">#5</code>，往下 <code class="inline">#7 #9</code>，更早的 <code class="inline">#3 #2</code> 滚到视口上方（下方 O5）。调研与规格见 <code class="inline">docs/research/search-order.md</code>。
     两处都在 <code class="inline">lib/client.js</code> 的 <code class="inline">ResultRow</code> 与 <code class="inline">searchScanSlice</code> 上。
     左边一栏只换编号形态，右边一栏只换顺序，二者互不影响；下面第三段把它们合起来看真机效果。所有尺寸、圆角、颜色取自当前源码，不是示意值。
   </p>

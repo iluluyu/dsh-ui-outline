@@ -2,7 +2,7 @@
 
 > `lib/client.js` 里的搜索实现：三段纯函数（core / match / snippet）+ 一层接线。
 > 回归测试：`npm run test:search`（`tools/search-engine.test.mjs`，直接从 `client.js` 抽取引擎，不是复制品）。
-> 排布与编号的产品结论见 `docs/search-result-order-research.md`。
+> 排布与编号的产品结论见 `../research/search-order.md`。
 
 ## 1 流水线
 
