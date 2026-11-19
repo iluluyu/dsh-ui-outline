@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Outline 设置控件示意</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+input[type=range] { accent-color: #465ed7; }
+</style>
+</helmet>
+<div style="min-height: 960px; width: 100%; box-sizing: border-box; background: #f5f6f8; color: #1c2231; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;">
+  <div style="height: 66px; padding: 0 36px; background: #ffffff; border-bottom: 1px solid #e6e8ee; display: flex; align-items: center; justify-content: space-between; gap: 20px; box-sizing: border-box;">
+    <div style="display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 700; letter-spacing: -0.02em;"><span style="width: 27px; height: 27px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #ffffff; background: #394bc3; font-size: 16px;">d</span> deepseek <span style="color: #7b8495; font-size: 13px; font-weight: 500;">/ 设置</span></div>
+    <div style="display: flex; align-items: center; gap: 12px; color: #657084; font-size: 13px;"><span>更改即时生效</span><span style="width: 30px; height: 30px; border-radius: 50%; background: #edf0f6; display: flex; align-items: center; justify-content: center; color: #536078; font-weight: 700;">U</span></div>
+  </div>
+  <div style="max-width: 1370px; margin: 0 auto; padding: 36px 36px 64px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 32px;">
+    <aside style="flex: 1 1 185px; max-width: 205px; min-width: 170px; padding-top: 8px;">
+      <div style="padding: 0 12px; color: #7a8393; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;">设置</div>
+      <div style="margin-top: 18px; padding: 12px; color: #647084; font-size: 14px;">通用</div>
+      <div style="padding: 12px; color: #647084; font-size: 14px;">外观</div>
+      <div style="padding: 12px; border-radius: 10px; background: #e8ebf7; color: #3349b5; font-size: 14px; font-weight: 700;">插件</div>
+    </aside>
+    <main style="flex: 999 1 800px; min-width: 0;">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 25px;">
+        <div><div style="font-size: 13px; color: #6c7687; margin-bottom: 9px;">设置 <span style="color: #adb4c0; padding: 0 7px;">/</span> 插件</div><h1 style="margin: 0; font-size: 28px; letter-spacing: -0.035em; line-height: 1.25;">插件设置</h1></div>
+        <span style="font-size: 12px; color: #5f6a7d; background: #ffffff; padding: 8px 12px; border: 1px solid #e7e9ee; border-radius: 99px;">交互示意 · 非实际设置</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 22px;">
+        <section style="flex: 0 1 680px; width: 100%; min-width: 0; background: #ffffff; border: 1px solid #e4e7ed; border-radius: 18px; box-shadow: 0 8px 28px rgba(33, 45, 72, 0.04); overflow: hidden;">
+          <div style="padding: 25px 27px 22px; border-bottom: 1px solid #edf0f4; display: flex; align-items: flex-start; gap: 14px;">
+            <div style="width: 42px; height: 42px; flex: 0 0 42px; border-radius: 12px; background: #eef0ff; display: flex; align-items: center; justify-content: center;"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5h14M5 9h8M5 13h12M5 17h7M5 21h10" stroke="#4558c5" stroke-width="2" stroke-linecap="round"></path></svg></div>
+            <div style="flex: 1;"><h2 style="margin: 0; font-size: 17px; letter-spacing: -0.02em;">Outline</h2><p style="margin: 6px 0 0; color: #657084; font-size: 13px; line-height: 1.5;">对话导航轨道与悬停预览</p></div>
+            <span style="font-size: 12px; color: #286448; background: #e9f6ef; padding: 5px 9px; border-radius: 7px;">已启用</span>
+          </div>
+          <div style="padding: 7px 27px 25px;">
+            <div style="padding: 21px 0; border-bottom: 1px solid #edf0f4;"><div style="display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;"><div style="font-size: 14px; font-weight: 700;">位置</div><div style="display: flex; box-sizing: border-box; width: 260px; max-width: 100%; gap: 3px; padding: 4px; border-radius: 10px; background: #f0f2f6;"><button type="button" onClick="{{right}}" aria-pressed="{{isRight}}" style="{{rightStyle}}">右侧</button><button type="button" onClick="{{left}}" aria-pressed="{{isLeft}}" style="{{leftStyle}}">左侧</button></div></div></div>
+            <div style="padding: 21px 0; border-bottom: 1px solid #edf0f4;"><div style="display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;"><div style="font-size: 14px; font-weight: 700;">材质</div><div style="display: flex; box-sizing: border-box; width: 260px; max-width: 100%; gap: 3px; padding: 4px; border-radius: 10px; background: #f0f2f6;"><button type="button" onClick="{{none}}" aria-pressed="{{isNone}}" style="{{noneStyle}}">无材质</button><button type="button" onClick="{{frost}}" aria-pressed="{{isFrost}}" style="{{frostStyle}}">毛玻璃</button><button type="button" onClick="{{liquid}}" aria-pressed="{{isLiquid}}" style="{{liquidStyle}}">液态玻璃</button></div></div>
+              <sc-if value="{{hasGlass}}" hint-placeholder-val="{{true}}"><div style="margin-top: 20px;"><div style="display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;"><span style="font-size: 13px; color: #4a566a; font-weight: 600;">质感</span><div style="display: flex; box-sizing: border-box; width: 260px; max-width: 100%; gap: 2px; padding: 4px; background: #f0f2f6; border-radius: 10px;"><button type="button" onClick="{{airy}}" aria-pressed="{{isAiry}}" style="{{airyStyle}}">清透</button><button type="button" onClick="{{standard}}" aria-pressed="{{isStandard}}" style="{{standardStyle}}">标准</button><button type="button" onClick="{{misty}}" aria-pressed="{{isMisty}}" style="{{mistyStyle}}">朦胧</button><button type="button" onClick="{{customGlass}}" aria-pressed="{{isCustomGlass}}" style="{{customGlassStyle}}">自定义</button></div></div>
+                <sc-if value="{{isCustomGlass}}" hint-placeholder-val="{{false}}"><div style="padding-top: 20px; display: flex; flex-direction: column; gap: 18px;"><label style="display: flex; align-items: center; gap: 12px; color: #566276; font-size: 12px;"><span style="width: 60px;">透明度</span><input type="range" min="20" max="95" value="{{transparency}}" onChange="{{setTransparency}}" style="flex: 1; min-width: 70px;"><span style="width: 34px; text-align: right;">{{transparency}}%</span></label><label style="display: flex; align-items: center; gap: 12px; color: #566276; font-size: 12px;"><span style="width: 60px;">虚化半径</span><input type="range" min="0" max="24" value="{{blur}}" onChange="{{setBlur}}" style="flex: 1; min-width: 70px;"><span style="width: 34px; text-align: right;">{{blur}}px</span></label></div></sc-if>
+              </div></sc-if>
+            </div>
+            <div style="padding: 21px 0; border-bottom: 1px solid #edf0f4;"><div style="display: flex; align-items: center; justify-content: space-between; gap: 20px;"><div style="font-size: 14px; font-weight: 700;">窄列保持显示</div><button type="button" onClick="{{toggleNarrow}}" aria-pressed="{{narrow}}" aria-label="窄列保持显示" style="{{switchStyle}}"><span style="{{knobStyle}}"></span></button></div></div>
+            <div style="padding: 21px 0 4px;"><div style="display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;"><div style="font-size: 14px; font-weight: 700;">刻度间距</div><div style="display: flex; box-sizing: border-box; width: 260px; max-width: 100%; gap: 3px; padding: 4px; border-radius: 10px; background: #f0f2f6;"><button type="button" onClick="{{compact}}" aria-pressed="{{isCompact}}" style="{{compactStyle}}">紧凑</button><button type="button" onClick="{{loose}}" aria-pressed="{{isLoose}}" style="{{looseStyle}}">宽松</button><button type="button" onClick="{{customPitch}}" aria-pressed="{{isCustomPitch}}" style="{{customPitchStyle}}">自定义</button></div></div>
+              <sc-if value="{{isCustomPitch}}" hint-placeholder-val="{{false}}"><div style="margin-top: 20px; padding: 16px; border: 1px solid #edf0f4; border-radius: 12px; background: #f8f9fb;"><label style="display: flex; align-items: center; gap: 12px; color: #566276; font-size: 12px;"><span style="white-space: nowrap;">刻度间距</span><input type="range" min="10" max="36" value="{{pitch}}" onChange="{{setPitch}}" style="flex: 1; min-width: 70px;"><span style="width: 38px; text-align: right;">{{pitch}}px</span></label></div></sc-if>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div style="margin-top: 20px; color: #778194; font-size: 12px; line-height: 1.6;">示意遵循原位展开：只有选择自定义时，才显示对应滑块。</div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    const side = s.side ?? 'right';
+    const material = s.material ?? 'frost';
+    const glass = s.glass ?? 'standard';
+    const density = s.density ?? 'compact';
+    const narrow = s.narrow ?? true;
+    const transparency = s.transparency ?? 80;
+    const blur = s.blur ?? 6;
+    const pitch = s.pitch ?? 20;
+    const buttonStyle = (active, small) => 'border: 0; flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0 ' + (small ? '10px' : '13px') + '; border-radius: 7px; white-space: nowrap; font-size: ' + (small ? '12px' : '13px') + '; font-weight: ' + (active ? '700' : '500') + '; color: ' + (active ? '#273fae' : '#566276') + '; background: ' + (active ? '#ffffff' : 'transparent') + '; box-shadow: ' + (active ? '0 1px 4px rgba(33,45,72,.12)' : 'none') + ';';
+    const choose = (key, value) => () => this.setState({ [key]: value });
+    return {
+      isRight: side === 'right', isLeft: side === 'left', right: choose('side', 'right'), left: choose('side', 'left'), rightStyle: buttonStyle(side === 'right'), leftStyle: buttonStyle(side === 'left'),
+      isNone: material === 'none', isFrost: material === 'frost', isLiquid: material === 'liquid', hasGlass: material !== 'none', none: choose('material', 'none'), frost: choose('material', 'frost'), liquid: choose('material', 'liquid'), noneStyle: buttonStyle(material === 'none'), frostStyle: buttonStyle(material === 'frost'), liquidStyle: buttonStyle(material === 'liquid'),
+      isAiry: glass === 'airy', isStandard: glass === 'standard', isMisty: glass === 'misty', isCustomGlass: glass === 'custom', airy: choose('glass', 'airy'), standard: choose('glass', 'standard'), misty: choose('glass', 'misty'), customGlass: choose('glass', 'custom'), airyStyle: buttonStyle(glass === 'airy', true), standardStyle: buttonStyle(glass === 'standard', true), mistyStyle: buttonStyle(glass === 'misty', true), customGlassStyle: buttonStyle(glass === 'custom', true),
+      narrow, toggleNarrow: () => this.setState({ narrow: !narrow }), switchStyle: 'width: 46px; height: 28px; flex: 0 0 46px; padding: 3px; border: 0; border-radius: 20px; display: flex; align-items: center; justify-content: ' + (narrow ? 'flex-end' : 'flex-start') + '; background: ' + (narrow ? '#4a5ed1' : '#b2bdcb') + ';', knobStyle: 'width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.18);',
+      isCompact: density === 'compact', isLoose: density === 'loose', isCustomPitch: density === 'custom', compact: choose('density', 'compact'), loose: choose('density', 'loose'), customPitch: choose('density', 'custom'), compactStyle: buttonStyle(density === 'compact'), looseStyle: buttonStyle(density === 'loose'), customPitchStyle: buttonStyle(density === 'custom'),
+      transparency, blur, pitch, setTransparency: e => this.setState({ transparency: Number(e.target.value) }), setBlur: e => this.setState({ blur: Number(e.target.value) }), setPitch: e => this.setState({ pitch: Number(e.target.value) })
+    };
+  }
+}
+</script>
+</body>
+</html>

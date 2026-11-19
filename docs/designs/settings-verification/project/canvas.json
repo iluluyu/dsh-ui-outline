@@ -1,0 +1,28 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 1040,
+      "title": "设置验证说明",
+      "w": 1440,
+      "x": 73,
+      "y": 9
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-12T10:38:06Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {},
+  "order": [
+    "Main.dc.html"
+  ],
+  "pages": [],
+  "title": "Outline 设置验证说明"
+}
