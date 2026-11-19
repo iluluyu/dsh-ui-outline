@@ -12,7 +12,7 @@ A turn navigation rail and conversation search for [DeepSeek Harness](https://gi
 
 ## Features
 
-- **Turn rail** — dock it left or right, at compact or loose tick density. A wide magnetic hit strip means clicks and drags both glide; long sessions scroll inside the rail.
+- **Turn rail** — dock it left or right, with compact, loose, or custom tick spacing. A wide magnetic hit strip means clicks and drags both glide; long sessions scroll inside the rail.
 - **Hover preview** — brush a tick to see that turn's prompt and response. The wheel steps turn by turn while **the conversation stays completely still**; click or press Enter to land with a flash.
 - **Turn favorites** — toggle the star on a preview card to mark a turn; a dot on the inner side of the rail marks favorites. Favorites are stored in the current browser and do not sync across browsers or devices.
 - **Stays in narrow columns** — when split view or a sidebar squeezes the column, the rail stays pinned by default. Prefer a clean view? Hide it and a small edge toggle remains.
@@ -77,8 +77,8 @@ Open **Plugins → dsh-ui-outline**; every option applies live.
 | --- | --- |
 | Side | Left / Right; defaults to Right |
 | Material | None / Frosted / Liquid glass; defaults to Frosted |
-| Mark layout | Compact / Loose; defaults to Compact |
-| Narrow column | Show / Hide; defaults to Show |
+| Show in narrow columns | On / Off; defaults to On |
+| Mark spacing | Compact / Loose / Custom (10–36px); defaults to Compact |
 
 <details>
 <summary><b>Material parameters</b></summary>
