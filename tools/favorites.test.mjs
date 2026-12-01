@@ -8,12 +8,8 @@
  * Nothing here duplicates the algorithm: a bug in client.js is a failing
  * assertion here.
  *
- * Beyond the pure logic, a source-contract block asserts the ADDITIVE
- * geometry the feature must keep: the bookmark dot is absolutely positioned
- * (never a flex child that could displace the line), the original .ol-line
- * scaleX(var(--ol-grow)) transform / side-specific transform-origin /
- * flush-outer-edge pack rules are byte-identical, and the preview card body
- * keeps its shipped pointer-events:none unless it has a bookmark control.
+ * Also covers the notched preview icon, keyboard focus entry, and the
+ * favorite dot's rail geometry and preview hit-testing contracts.
  *
  * Usage: node tools/favorites.test.mjs   (exit 1 on any failure)
  */
@@ -22,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { strict as assert } from "node:assert";
+import { loadSearch } from "./search-bench.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, "..", "lib", "client.js");
@@ -199,39 +196,41 @@ function ok(cond, label) {
 	ok(source.includes("transition: transform .16s linear(0, .398 10%, .682 20%, .843 30%,"),
 		"line's original transform bezier still present");
 
-	// (b) the dot is absolutely positioned and never a flex child
-	const dotRule = source.match(/\$\{NAV_ID\} \.ol-favDot \{\n[\s\S]*?\n\t\t\}/);
-	ok(dotRule !== null, ".ol-favDot rule exists");
-	ok(/position:\s*absolute;/.test(dotRule[0]), "dot is absolutely positioned");
-	ok(!/order\s*:/.test(dotRule[0]) && !/margin/.test(dotRule[0]),
-		"dot uses no flex order/margin (cannot displace the line)");
-	ok(/top:\s*calc\(50% - 1px\)/.test(dotRule[0]), "dot centers vertically without transform");
-	ok(/width:\s*2px;/.test(dotRule[0]) && /height:\s*2px;/.test(dotRule[0]),
-		"dot matches the 2px line thickness");
-	ok(/opacity:\s*max\(var\(--ol-line-base\),\s*var\(--ol-wave-opacity\)\);/.test(dotRule[0])
-		&& source.includes('[data-near="1"] .ol-favDot { opacity: 1; }'),
-		"dot opacity follows its line in idle, current, wave and hover states");
-	ok(!source.includes('[data-fav="1"] .ol-line'),
-		"favorite state changes only the dot, not the line");
+	const lineRule = source.match(/\$\{NAV_ID\} \.ol-line \{\n[\s\S]*?\n\t\t\}/)?.[0] ?? "";
+	const dotRule = source.match(/\$\{NAV_ID\} \.ol-favDot \{\n[\s\S]*?\n\t\t\}/)?.[0] ?? "";
+	ok(dotRule.includes("position: absolute;") && dotRule.includes("pointer-events: none;"),
+		"dot cannot displace the line or intercept its hit strip");
+	const thickness = lineRule.match(/height: (\d+px);/)?.[1];
+	ok(thickness === "2px" && dotRule.includes(`width: ${thickness};`) && dotRule.includes(`height: ${thickness};`),
+		"dot diameter matches the actual 2px line thickness");
+	ok(dotRule.includes("top: calc(50% - 1px);") && dotRule.includes("border-radius: 50%;")
+		&& !dotRule.includes("shadow"), "dot is centered, round and shadowless");
+	ok(dotRule.includes("background: var(--ol-bookmark-ink);")
+		&& source.includes('#${NAV_ID} { --ol-bookmark-ink: var(--dsw-alias-brand-primary, #4d6bfe); }')
+		&& source.includes('body[data-ds-dark-theme] #${NAV_ID} { --ol-bookmark-ink: var(--dsw-alias-brand-primary, #7d92ff); }'),
+		"dot uses host brand ink with light and dark fallbacks");
+	const opacity = Number(dotRule.match(/\bopacity: ([\d.]+);/)?.[1]);
+	ok(opacity === .94, "idle dot opacity stays at .94");
+	ok(source.includes('[data-near="1"]) .ol-favDot { opacity: 1; }'),
+		"current and hovered dots have full contrast");
 	ok(source.includes('opacity: max(var(--ol-line-base), var(--ol-wave-opacity));'),
 		"the current line never dims when the light wave passes");
-	ok(/pointer-events:\s*none;/.test(dotRule[0]), "dot is never a hit target");
+	for (const [side, delta] of [["right", "1 - var(--ol-grow, ${REST_GROW})"], ["left", "var(--ol-grow, ${REST_GROW}) - 1"]]) {
+		const rule = source.split(`[data-side="${side}"] .ol-favDot {`)[1].split("\n\t\t}")[0];
+		ok(rule.includes(`${side}: calc(var(--ol-mark-w) + 3px);`)
+			&& rule.includes(`translateX(calc((${delta}) * var(--ol-mark-w)))`),
+			`${side}-rail dot tracks the mirrored inner tip with the old 3px gap`);
+	}
+	const transformTiming = /transition: transform [\s\S]*?1\),/;
+	ok(transformTiming.test(dotRule) && dotRule.match(transformTiming)[0] === lineRule.match(transformTiming)?.[0],
+		"dot and line share transform timing through the wave");
+	ok(source.includes('const COMPACT_PITCH = 10;') && source.includes('[data-layout="compact"] .ol-markBtn { height: ${COMPACT_PITCH}px; }'),
+		"compact rail retains its fixed 10px pitch");
+	ok(source.includes('[data-scrubbing] .ol-favDot { transition: none; }')
+		&& /@media \(prefers-reduced-motion: reduce\) \{\s*#\$\{NAV_ID\} \.ol-favDot \{ transition: none; \}/.test(source),
+		"scrub and reduced motion disable dot transitions in parallel with the line");
 
-	// (c) dot rides the same growth variable, mirrored per side
-	const dotRight = source.match(/\$\{NAV_ID\}\[data-side="right"\] \.ol-favDot \{\n[\s\S]*?\n\t\t\}/);
-	const dotLeft = source.match(/\$\{NAV_ID\}\[data-side="left"\] \.ol-favDot \{\n[\s\S]*?\n\t\t\}/);
-	ok(dotRight !== null && /right:\s*calc\(var\(--ol-mark-w\) \+ 3px\)/.test(dotRight[0])
-		&& /translateX\(calc\(\(1 - var\(--ol-grow, \$\{REST_GROW\}\)\) \* var\(--ol-mark-w\)\)\)/.test(dotRight[0]),
-		"right-rail dot pinned beyond the line's full inner tip, tracks growth inward");
-	ok(dotLeft !== null && /left:\s*calc\(var\(--ol-mark-w\) \+ 3px\)/.test(dotLeft[0])
-		&& /translateX\(calc\(\(var\(--ol-grow, \$\{REST_GROW\}\) - 1\) \* var\(--ol-mark-w\)\)\)/.test(dotLeft[0]),
-		"left-rail dot mirrored");
-	ok(dotRight !== null && /transition: transform \.16s linear\(0, \.398 10%/.test(dotRight[0]) === false,
-		"dot transition lives in the base rule (one declaration)");
-	ok(/#?\$\{NAV_ID\}\[data-scrubbing\] \.ol-favDot \{ transition: none; \}/.test(source),
-		"scrub disables dot transition in parallel with the line's rule");
-
-	// (d) bookmarkable cards allow movement from the rail to the star.
+	// Bookmarkable cards retain pointer and keyboard access to the action.
 	const previewRule = source.match(/\$\{NAV_ID\} \.ol-preview \{\n[\s\S]*?\n\t\t\}/);
 	ok(previewRule !== null && /pointer-events:\s*none;/.test(previewRule[0]),
 		"non-bookmarkable previews remain click-through");
@@ -239,32 +238,199 @@ function ok(cond, label) {
 		"bookmarkable previews accept pointer input");
 	ok(source.includes('.ol-previewWrap[data-bookmarkable]::before')
 		&& source.includes('height: var(--ol-preview-h);'),
-		"short previews retain a full-height pointer path to the star");
+		"short previews retain a full-height pointer path to the bookmark");
+	ok(source.includes(".ol-favButton:focus-visible {"), "bookmark has a focus-visible ring");
+	ok(source.includes('body[data-ds-dark-theme] #${NAV_ID} .ol-favButton {')
+		&& source.includes('color: var(--ol-bookmark-ink);'), "both states use theme-aware ink");
+	ok(source.includes('marksRef.current?.children[near] === e.target')
+		&& source.includes('querySelector(".ol-favButton")'), "Tab from a focused rail turn can reach its bookmark");
 
-	// (e) star control: unobtrusive chrome, keyboard + theme parity
-	const starRule = source.match(/\$\{NAV_ID\} \.ol-favStar \{\n[\s\S]*?\n\t\t\}/);
-	ok(starRule !== null && /border:\s*0;/.test(starRule[0])
-		&& /background:\s*transparent;/.test(starRule[0]) && !/box-shadow:/.test(starRule[0]),
-		"star has no circular border or shadow");
-	ok(source.includes(".ol-favStar:focus-visible {"), "star has a focus-visible ring");
-	ok(source.includes('body[data-ds-dark-theme] #${NAV_ID} .ol-favStar {'),
-		"star has a dark-theme rule");
-	ok(source.includes('body[data-ds-dark-theme] #${NAV_ID} .ol-favDot {'),
-		"dot has a dark-theme rule");
-	ok(source.includes('"aria-pressed": favs.has(hovered.favId) ? "true" : "false"'),
-		"star exposes aria-pressed state");
-
-	// (f) wiring + the no-ordinal guarantee
+	// UUID-backed wiring; turn identity itself is exercised by the DOM fixture below.
 	ok(source.includes("fav: t.favId !== null && favs.has(t.favId),"),
 		"Row receives fav from the UUID-keyed store");
-	ok(source.includes("favId: favIdOf(el.dataset.chatFlowKey)"),
-		"turns bind favId from the raw flow-key attribute");
-	ok(source.includes("el.dataset.chatFlowKey ?? String(turns.length)"),
-		"existing react-key ordinal fallback untouched (never used for favorites)");
-	ok(!source.includes("favIdOf(String("), "no ordinal is ever fed to favIdOf");
 	ok((source.match(/!inPreview\(e\.relatedTarget\)/g) || []).length === 2,
-		"rail leave + blur carry the additive star-bar guard");
-	ok(source.includes("toggleBookmark(hovered.favId)"), "star click toggles the UUID bookmark");
+		"rail leave + blur retain the preview while entering it");
+	ok(source.includes("id: hovered.favId, on: favs.has(hovered.favId)"), "button reads the UUID-keyed bookmark");
+}
+
+{
+	const componentStart = source.indexOf("function BookmarkGlyph(");
+	const components = source.slice(componentStart, source.indexOf("\n\t\t/*", componentStart));
+	const h = (type, props, ...children) => ({ type, props, children });
+	const { BookmarkGlyph, BookmarkButton, focusOnTab } = new Function("h", "favLabel", "toggleBookmark",
+		`${components}\nreturn { BookmarkGlyph, BookmarkButton, focusOnTab };`)(h, (on) => on ? "Remove" : "Save", (id) => id);
+	const [off, filled] = [BookmarkGlyph({ on: false }), BookmarkGlyph({ on: true })];
+	const [outlinePath, filledPath] = [off, filled].map(({ children }) => children[0].props);
+	ok(outlinePath.d === filledPath.d && /V14L8 11\.2 3\.5 14/.test(outlinePath.d),
+		"preview outline and filled states retain the same notched path");
+	ok(outlinePath.fill === "none" && filledPath.fill === "currentColor" && off.props.width === 16 && filled.props.width === 16,
+		"preview retains the 16px outline and filled bookmark");
+	const rowStart = source.indexOf("const Row = memo(function Row(");
+	const rowCode = source.slice(rowStart, source.indexOf("\n\t\t/*", rowStart));
+	const Row = new Function("memo", "h", "document", `${rowCode}\nreturn Row;`)((view) => view, h, { documentElement: { lang: "en" } });
+	const renderRow = (fav) => Row({ i: 0, text: "Example", grow: .3, fav });
+	const [line, dot] = renderRow(true).children;
+	const [plainLine, noDot] = renderRow(false).children;
+	ok(line.props.className === "ol-line" && plainLine.props.className === "ol-line"
+		&& dot.type === "span" && dot.props.className === "ol-favDot" && dot.props["aria-hidden"] === "true" && noDot === null,
+		"only a saved turn renders a decorative dot next to its unchanged line");
+	const offButton = BookmarkButton({ id: "uuid", on: false }).props;
+	const onButton = BookmarkButton({ id: "uuid", on: true }).props;
+	ok(offButton["aria-pressed"] === false && onButton["aria-pressed"] === true
+		&& offButton["aria-label"] === onButton["aria-label"] && onButton.onClick() === "uuid",
+		"toggle exposes a stable name and pressed state, while keeping the UUID-backed action");
+	let focused = 0, prevented = 0;
+	const target = { focus: () => { focused += 1; } };
+	const event = { key: "Tab", preventDefault: () => { prevented += 1; } };
+	focusOnTab(event, undefined);
+	focusOnTab({ ...event, key: "Enter" }, target);
+	focusOnTab({ ...event, ctrlKey: true }, target);
+	ok(focused === 0 && prevented === 0, "missing target, Enter and modified Tab retain native behavior");
+	focusOnTab(event, target);
+	ok(focused === 1 && prevented === 1, "plain Tab hands off focus without double stepping");
+}
+
+// Exercise the shipped discovery and nav effect with the host's direct-scrollport DOM shape.
+{
+	const { favIdOf } = await loadFav(makeLocalStorage());
+	const slice = (first, end) => {
+		const a = source.indexOf(first), b = source.indexOf(end, a + first.length);
+		assert.ok(a >= 0 && b > a, `${first} / ${end}`);
+		return source.slice(a, b);
+	};
+	const effects = [], callbacks = [], mutations = [], sizes = [], measured = [];
+	const observer = (list) => class {
+		constructor(notify) { this.notify = notify; list.push(this); }
+		observe(target, options) { Object.assign(this, { target, options }); }
+		disconnect() { this.target = null; }
+	};
+	const queue = new Map();
+	let id = 0, queries = 0, currentHost = null;
+	const schedule = (task) => (queue.set(++id, task), id);
+	const cancel = (handle) => queue.delete(handle);
+	const flush = () => { for (const [handle, task] of queue) { queue.delete(handle); task(); } };
+	const env = {
+		useRef: (current) => ({ current }), useState: (v) => [v, () => {}],
+		useEffect: (fn) => effects.push(fn), useLayoutEffect() {},
+		useCallback: (fn) => (callbacks.push(fn), fn), useSyncExternalStore: () => ({}),
+		MutationObserver: observer(mutations), ResizeObserver: observer(sizes),
+		setTimeout: schedule, clearTimeout: cancel, requestAnimationFrame: schedule, cancelAnimationFrame: cancel,
+		setInterval: () => assert.fail("navigation should not poll"),
+		window: { innerHeight: 100, addEventListener() {}, removeEventListener() {} },
+		document: {
+			body: {}, createElement: () => ({ remove() {} }), head: { appendChild() {} },
+			querySelector(selector) {
+				assert.equal(selector, "[data-conversation-scroll]");
+				queries += 1;
+				return currentHost;
+			},
+		},
+		getComputedStyle: (host) => (measured.push(host), { getPropertyValue: () => "" }),
+	};
+	const { OutlineNav, navBridge, jumpToKey } = new Function("env", "favIdOf", `
+		const { ${Object.keys(env).join(", ")} } = env;
+		const CSS = "", MIN_TURNS = 2, REDUCED_MOTION = { matches: true };
+		const prefsSubscribe = null, prefsGet = null, bookmarksSubscribe = null, bookmarksGet = null;
+		const railPitch = () => 10;
+		${slice("const PREVIEW_LIMIT = ", "\n\t\t/* =====================================================================\n\t\t * Preferences external store")}
+		${slice("const navBridge = ", "\n\t\t/* ===")}
+		${slice("function OutlineNav()", "\n\t\t/* ===")}
+		return { OutlineNav, navBridge, jumpToKey };
+	`)(env, favIdOf);
+	const makeHost = () => ({
+		nodes: [], scrollTop: 0, isConnected: true, scroll: null,
+		getBoundingClientRect: () => ({ x: 0, y: 10, top: 10, width: 400, height: 100 }),
+		querySelectorAll(selector) {
+			assert.equal(selector, "[data-chat-flow-kind][data-chat-flow-key]");
+			return this.nodes.filter(({ dataset }) => "chatFlowKind" in dataset && "chatFlowKey" in dataset);
+		},
+		addEventListener(type, fn, options) {
+			assert.equal(type, "scroll");
+			assert.equal(options.passive, true);
+			assert.equal(this.scroll, null);
+			this.scroll = fn;
+		},
+		removeEventListener(type, fn) {
+			assert.equal(type, "scroll");
+			assert.equal(this.scroll, fn);
+			this.scroll = null;
+		},
+	});
+	const jumps = [];
+	const flow = (host, dataset, textContent, offset = 0) => ({
+		dataset, textContent, get text() { return this.textContent; },
+		get isConnected() { return host.isConnected; }, querySelector: () => null,
+		getBoundingClientRect: () => ({ top: 10 + offset - host.scrollTop }),
+		scrollIntoView(options) { jumps.push([this, options]); },
+	});
+
+	const host = currentHost = makeHost();
+	OutlineNav();
+	const cleanup = effects[0]();
+	const [content, guard] = mutations;
+	ok(content.target === host && content.options.childList && content.options.characterData
+		&& sizes[0].target === host && host.scroll !== null
+		&& navBridge.host === host && navBridge.turns.length === 0,
+		"initial empty chat observes its direct scrollport before the first turn");
+	const uuid = "550e8400-e29b-41d4-a716-446655440000";
+	const stableKey = `13:input-message${uuid}`;
+	const first = flow(host, { chatFlowKind: "user", chatFlowKey: stableKey }, "first");
+	const second = flow(host, { chatFlowKind: "user", chatFlowKey: "13:input-messageother" }, "second", 200);
+	const step = flow(host, { chatFlowKind: "assistant-step", chatFlowKey: "step" }, "answer");
+	host.nodes = [first, flow(host, { chatFlowKind: "user" }, "unkeyed"), step, second];
+	content.notify([]);
+	flush();
+	ok(navBridge.turns.length === 2 && navBridge.turns[0].key === stableKey
+		&& navBridge.turns[0].favId === uuid && navBridge.turns[1].favId === null,
+		"first content mutation discovers real keys; unpaired items and non-UUID bookmarks are ignored");
+	const search = loadSearch();
+	Object.assign(search.navBridge, navBridge);
+	search.searchOpenRequested();
+	search.searchSubmit("answer");
+	search.drain();
+	ok(search.searchGet().results.length === 1 && search.searchGet().results[0].key === stableKey,
+		"search buckets the paired host's reply under the original user key");
+	sizes[0].notify();
+	host.scrollTop = 200;
+	host.scroll();
+	flush();
+	ok(navBridge.active === 1 && queries === 1 && measured.every((el) => el === host),
+		"direct scroll and resize use the same host without probing or querying again");
+	callbacks.at(-1)(0, "instant");
+	assert.equal(host.scrollTop, 0);
+	jumpToKey(second.dataset.chatFlowKey, 1);
+	jumpToKey("removed-key", 1);
+	ok(jumps[0][0] === second && jumps[1][0] === first && jumps[1][1].behavior === "smooth",
+		"search jump prefers the real key and preserves the row-number fallback");
+
+	host.isConnected = false;
+	const next = currentHost = makeHost();
+	next.nodes = [flow(next, first.dataset, "reopened")];
+	guard.notify();
+	flush();
+	ok(host.scroll === null && navBridge.host === next && navBridge.turns[0].key === stableKey
+		&& content.target === next && sizes[0].target === next && next.scroll !== null && measured.at(-1) === next,
+		"a direct remount detaches the old scrollport and binds the new one with its real turn key");
+	Object.assign(search.navBridge, navBridge);
+	search.searchRevalidate();
+	search.drain();
+	assert.equal(search.searchGet().results.length, 0, "the old host's reply is not in the replacement chat");
+
+	next.isConnected = false;
+	currentHost = null;
+	guard.notify();
+	flush();
+	ok(navBridge.host === null && navBridge.turns.length === 0 && navBridge.active === 0
+		&& next.scroll === null && content.target === null && sizes[0].target === null,
+		"off-chat detaches observers and scroll listener and clears the paired turns");
+	const empty = currentHost = makeHost();
+	guard.notify();
+	flush();
+	assert.equal(navBridge.host, empty);
+	empty.scroll();
+	cleanup();
+	ok(empty.scroll === null && guard.target === null && navBridge.host === null && queue.size === 0,
+		"effect cleanup detaches and cancels queued tracking");
 }
 
 // The brightness wave shares the hover index but does not change growth.

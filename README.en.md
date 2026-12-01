@@ -14,8 +14,8 @@ A turn navigation rail and conversation search for [DeepSeek Harness](https://gi
 
 - **Turn rail** — dock it left or right, with compact, loose, or custom tick spacing. A wide magnetic hit strip means clicks and drags both glide; long sessions scroll inside the rail.
 - **Hover preview** — brush a tick to see that turn's prompt and response. The wheel steps turn by turn while **the conversation stays completely still**; click or press Enter to land with a flash.
-- **Turn favorites** — toggle the star on a preview card to mark a turn; a dot on the inner side of the rail marks favorites. Favorites are stored in the current browser and do not sync across browsers or devices.
-- **Stays in narrow columns** — when split view or a sidebar squeezes the column, the rail stays pinned by default. Prefer a clean view? Hide it and a small edge toggle remains.
+- **Turn bookmarks** — click the bookmark in the top-right corner of a preview to save or remove it. A saved turn has a filled bookmark on its card and a distinct dot beside its rail tick. Bookmarks stay in the current browser.
+- **Stays in narrow columns** — the rail stays visible when split view or a sidebar narrows the conversation. To hide it, turn off **Show in narrow columns** in Outline settings.
 - **⌘F search** — a Spotlight-style bar that grows into a result card along the same corner radius. Whitespace AND, `"exact phrases"`, `-exclusions`, highlighted hits, full keyboard control (`↑` `↓` `↵` `esc`), and every answer step indexed — not just the last one.
 
 <p align="center"><img src="https://raw.githubusercontent.com/iluluyu/dsh-ui-outline/main/docs/img/loop-rail-en.gif" width="460" alt="Wheel stepping: the cursor and preview move, the conversation stays put"></p>
@@ -42,7 +42,7 @@ A turn navigation rail and conversation search for [DeepSeek Harness](https://gi
 
 ## Install
 
-Requires dsh `>= 0.2.0-rc.1`.
+Outline targets the public APIs in the DSH 0.2.2 series. It does not gate installation or startup on the host version number. Newer hosts that keep those APIs can run the same plugin.
 
 **npm release**
 
@@ -76,14 +76,14 @@ Open **Plugins → dsh-ui-outline**; every option applies live.
 | Setting | Options and defaults |
 | --- | --- |
 | Side | Left / Right; defaults to Right |
-| Material | None / Frosted / Liquid glass; defaults to Frosted |
+| Material | Native / Frosted (default) / Liquid |
 | Show in narrow columns | On / Off; defaults to On |
 | Mark spacing | Compact / Loose / Custom (10–36px); defaults to Compact |
 
 <details>
 <summary><b>Material parameters</b></summary>
 
-Frosted glass defaults to transparency **80**, blur radius **6**; liquid glass standard is **75** / **4**. The **Airy / Standard / Misty** presets update both values together, without flashing the custom sliders. The search overlay follows the preview material.
+The preview and search panel default to **Frosted / Standard** (transparency **80**, blur radius **6**). Choose Native if you prefer no backdrop blur. The Liquid standard preset is **75** / **4**. Saved choices and custom values are preserved; the old None option maps to Native.
 
 </details>
 

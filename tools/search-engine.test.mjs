@@ -1,60 +1,18 @@
 /**
  * Regression tests for the conversation-search engine.
  *
- * The engine lives inline in lib/client.js (one bundle, no module system),
- * so this script extracts the three pure sections straight out of the
- * shipped source — core / match / snippet — re-exports them from a temp
- * module and exercises them. Nothing here duplicates the algorithm: a bug
- * in client.js is a failing assertion here.
+ * Load the shipped search engine and wiring from lib/client.js. The harness
+ * substitutes a tiny DOM fixture and deterministic scheduler, not search logic.
  *
  * Usage: node tools/search-engine.test.mjs   (exit 1 on any failure)
  */
-import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, dirname } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import { strict as assert } from "node:assert";
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const SRC = join(HERE, "..", "lib", "client.js");
-const START = "/* ===== core.js ===== */";
-const END = "/* ===== Search: index build (idle slices) ==== */";
-
-const source = readFileSync(SRC, "utf8");
-const from = source.indexOf(START);
-const to = source.indexOf(END, from);
-assert.ok(from > 0 && to > from, "engine section markers not found in lib/client.js");
-
-const block = source.slice(from, to).replace(/^\t+/gm, "");
-
-/* Two helpers live outside the engine section but define its staleness rule;
-   pull them in by name so the revalidate contract is testable too. */
-function functionSource(name) {
-	const at = source.indexOf(`function ${name}(`);
-	assert.ok(at > 0, `${name} not found in lib/client.js`);
-	const end = source.indexOf("\n\t\t}\n", at);
-	assert.ok(end > at, `end of ${name} not found`);
-	return source.slice(at, end + 4).replace(/^\t+/gm, "");
-}
-const tmp = mkdtempSync(join(tmpdir(), "ol-search-"));
-const modPath = join(tmp, "engine.mjs");
-writeFileSync(modPath, `${block}
-${functionSource("normText")}
-${functionSource("sameSnippet")}
-${functionSource("fieldSnippet")}
-${functionSource("displaySearchText")}
-export {
-	normalizeSearchText, parseQuery, planSatisfiable,
-	spansIn, matchFields, pickSnippetField, buildSnippet,
-	normText, sameSnippet, fieldSnippet, displaySearchText,
-};
-`);
+import { loadSearch } from "./search-bench.mjs";
 
 const {
 	normalizeSearchText, parseQuery, planSatisfiable,
-	spansIn, matchFields, pickSnippetField, buildSnippet,
-	normText, sameSnippet, fieldSnippet, displaySearchText,
-} = await import(pathToFileURL(modPath).href);
+	spansIn, matchFields, pickSnippetField, buildSnippet, fieldSnippet, displaySearchText,
+} = loadSearch();
 
 /* ---- helpers ------------------------------------------------------- */
 
@@ -117,9 +75,59 @@ test("a CJK query tolerates up to two inserted characters (L+2 span)", () => {
 	assert.equal(hits("览卡预览高度", [], "预览卡高度"), false);         // reordered grams
 });
 
-test("repeated grams need distinct positions", () => {
+test("repeated code points need distinct positions", () => {
 	assert.equal(hits("哈哈哈哈", [], "哈哈哈"), true);
 	assert.equal(hits("哈哈", [], "哈哈哈"), false);
+});
+
+test("CJK fallback sees late tolerant matches and exclusions after frequent starts", () => {
+	const prefix = "预".repeat(5100);
+	const text = prefix + "预览🙂卡的高度";
+	const q = "预览卡高度";
+	assert.equal(hits("prompt", [text], q), true);
+	assert.equal(hits("prompt", [text], `-${q}`), false);
+	assert.deepEqual(spansIn(text, parseQuery(q)), [{ start: prefix.length, end: text.length, clause: 0 }]);
+	assert.deepEqual(spansIn(text + q, parseQuery(q)), [{ start: text.length, end: text.length + q.length, clause: 0 }]);
+});
+
+test("CJK fallback supports astral Han and never spreads across fields", () => {
+	const han = String.fromCodePoint(0x30000);
+	const q = `${han}高低`;
+	assert.equal(parseQuery(q).positives[0].kind, "cjk");
+	assert.equal(hits(`${han}🙂高低`, [], q), true);
+	assert.equal(hits(`${han}🙂高`, ["低"], q), false);
+	assert.equal(hits(`${han}🙂高低`, [], `"${q}"`), false);
+});
+
+test("CJK skipped-start pruning agrees with a bounded-window oracle", () => {
+	const chars = ["甲", "乙", "𠮷", "🙂"];
+	let rng = 0x543f21;
+	const draw = (m) => ((rng = (Math.imul(1664525, rng) + 1013904223) >>> 0) >>> 8) % m;
+	for (let k = 0; k < 1800; k++) {
+		const needle = Array.from({ length: 3 + draw(5) }, () => chars[draw(3)]);
+		const hay = Array.from({ length: 7 + draw(60) }, () => chars[draw(4)]);
+		const q = needle.join("");
+		const text = hay.join("");
+		const exact = [];
+		const fuzzy = [];
+		let offset = 0;
+		for (let i = 0; i < hay.length; i++) {
+			if (hay[i] === needle[0]) {
+				if (text.startsWith(q, offset)) exact.push({ start: offset, end: offset + q.length, clause: 0 });
+				let matched = 1;
+				for (let j = i + 1; j < hay.length && j < i + needle.length + 2; j++) {
+					if (hay[j] === needle[matched] && ++matched === needle.length) {
+						fuzzy.push({ start: offset, end: offset + hay.slice(i, j + 1).join("").length, clause: 0 });
+						break;
+					}
+				}
+			}
+			offset += hay[i].length;
+		}
+		const expected = exact.length > 0 ? exact : fuzzy;
+		assert.deepEqual(spansIn(text, parseQuery(q)), expected.slice(0, 64), `${q} / ${text}`);
+		assert.equal(hits(text, [], q), expected.length > 0);
+	}
 });
 
 /* ---- field semantics ----------------------------------------------- */
@@ -153,18 +161,110 @@ test("snippet field prefers the latest matching step", () => {
 
 /* ---- revalidate contract ------------------------------------------- */
 
-test("sameSnippet compares the index form against the rail snippet", () => {
-	/* The index keeps normalizeSearchText(text); the rail hands over
-	   normText(text).slice(0,160) — case and width preserved. Comparing them
-	   without folding the snippet side marks every capitalised turn dirty
-	   forever, which used to turn revalidate into an endless rebuild loop. */
-	const raw = "Fix the Ｂug in compact mode — 106px";
-	assert.equal(sameSnippet(normalizeSearchText(raw), normText(raw).slice(0, 160)), true);
-	assert.equal(sameSnippet(normalizeSearchText(raw), "unrelated text"), false);
-	assert.equal(sameSnippet("", ""), true);
-	/* A long field validates on its 160-char prefix, not the whole text. */
-	const long = normalizeSearchText("Lorem ipsum ".repeat(40) + "TAIL");
-	assert.equal(sameSnippet(long, normText("Lorem ipsum ".repeat(40)).slice(0, 160)), true);
+test("revalidation sees removed, newly added, and shortened historical text", () => {
+	const api = loadSearch();
+	const [firstUser, firstStep, secondUser, lastUser] = api.install([
+		["alpha stale", "discarded response"], ["old prompt"], ["streaming tail"],
+	]);
+	api.searchOpenRequested();
+	api.drain();
+	api.searchSubmit("stale discarded");
+	api.drain();
+	assert.equal(api.searchGet().matchTotal, 1);
+
+	firstUser.text = "alpha";
+	firstStep.text = "";
+	api.navBridge.turns[0].text = api.snippet(firstUser);
+	api.navBridge.turns[0].response = "";
+	const newStep = { dataset: { chatFlowKind: "assistant-step" }, text: "new answer" };
+	api.navBridge.host.querySelectorAll = () => [firstUser, firstStep, secondUser, newStep, lastUser];
+	api.navBridge.turns[1].response = api.snippet({ textContent: newStep.text });
+	api.searchRevalidate();
+	api.drain();
+	for (const q of ["stale", "discarded"]) {
+		api.searchSubmit(q);
+		api.drain();
+		assert.equal(api.searchGet().matchTotal, 0, q);
+	}
+	api.searchSubmit('"new answer"');
+	api.drain();
+	assert.deepEqual(api.searchGet().results.map((row) => row.n), [2]);
+});
+
+test("revalidation doesn't rebuild on NFKC across the raw preview boundary", () => {
+	const api = loadSearch();
+	api.install(Array.from({ length: 11 }, () => ["x".repeat(159) + "A\u0301", "\u200b"]));
+	api.searchOpenRequested();
+	api.drain(); // a misdetected mass edit would rebuild in a loop
+	assert.equal(api.searchGet().indexed, 11);
+	api.searchSubmit("á");
+	api.drain();
+	assert.equal(api.searchGet().matchTotal, 11);
+});
+
+test("empty conversation builds and stays searchable when turns arrive", () => {
+	const api = loadSearch();
+	api.install([]);
+	api.searchOpenRequested();
+	api.drain();
+	assert.equal(api.searchGet().indexed, 0);
+	api.searchSubmit("needle");
+	api.drain();
+	assert.equal(api.searchGet().matchTotal, 0);
+	api.install([["new needle"]]);
+	api.searchRevalidate();
+	api.drain();
+	assert.equal(api.searchGet().matchTotal, 1);
+});
+
+test("progressive snapshots stay immutable and settle with the nearest 50 in document order", () => {
+	let tick = 0;
+	const api = loadSearch(undefined, () => (tick += 5)); // one scan work unit per slice
+	api.install(Array.from({ length: 160 }, (_, i) => [i % 2 ? "needle" : "unmatched"]), 70);
+	api.searchOpenRequested();
+	api.drain();
+	const seen = [];
+	api.searchSubscribe(() => {
+		const snapshot = api.searchGet();
+		seen.push({ snapshot, nums: snapshot.results.map((row) => row.n) });
+	});
+	api.searchSubmit("needle");
+	api.drain();
+	const final = api.searchGet();
+	const order = Array.from({ length: 80 }, (_, i) => (i + 1) * 2)
+		.sort((a, b) => Math.abs(a - 71) - Math.abs(b - 71) || a - b);
+	assert.equal(final.matchTotal, 80);
+	assert.equal(final.capped, true);
+	assert.equal(final.settled, true);
+	assert.equal(final.results[final.anchor].n, order[0]);
+	assert.deepEqual(final.results.map((row) => row.n), order.slice(0, 50).sort((a, b) => a - b));
+	assert.equal(new Set(seen.map((s) => s.nums.length)).size, 51);
+	assert.ok(seen.some((s) => !s.snapshot.settled && s.nums.length > 0));
+	for (const { snapshot, nums } of seen) {
+		assert.deepEqual(snapshot.results.map((row) => row.n), nums);
+		if (!snapshot.settled) assert.equal(snapshot.matchTotal, 0);
+	}
+});
+
+test("a newer debounced query and close retire already queued slices", () => {
+	let tick = 0;
+	const api = loadSearch(undefined, () => (tick += 5));
+	api.install(Array.from({ length: 12 }, (_, i) => [i === 1 ? "old new" : "old"]));
+	api.searchOpenRequested();
+	api.drain();
+	api.searchSubmit("old");
+	api.step(); // scans one turn and queues a continuation
+	api.searchSubmit("new");
+	api.searchRevalidate(); // must not bypass the pending input debounce
+	assert.deepEqual(api.searchGet().results, []);
+	api.drain();
+	assert.deepEqual(api.searchGet().results.map((row) => row.n), [2]);
+	api.searchSubmit("old");
+	api.step();
+	api.searchCloseRequested();
+	api.drain();
+	assert.equal(api.searchGet().open, false);
+	assert.deepEqual(api.searchGet().results, []);
 });
 
 /* ---- snippets ------------------------------------------------------ */
@@ -178,6 +278,25 @@ test("snippet picks the densest cluster, not the first hit", () => {
 	assert.ok(out.includes("预览卡宽度"), "expected the dense cluster, got: " + out);
 	assert.ok(out.length <= 120);
 	assert.equal(out, norm(text).slice(norm(text).indexOf(out), norm(text).indexOf(out) + out.length));
+});
+
+test("overlap scoring replaces a long greedy tail with earlier finishes", () => {
+	const text = "0123456789abcdefghijklmnopqrstuvwxyz";
+	const spans = [
+		[10, 18, 2], [11, 12, 0], [12, 13, 1], [13, 14, 0], [14, 15, 1],
+		[27, 28, 0], [28, 29, 1], [29, 30, 2],
+	].map(([start, end, clause]) => ({ start, end, clause }));
+	// Both clusters cover three clauses. At offset 10 the long span counts
+	// towards clause coverage; the four touching short spans win on occurrences.
+	assert.equal(plain(buildSnippet(text, spans, { pad: 1, cap: 10 })), text.slice(9, 19));
+});
+	test("a span starting in a candidate still counts when its end extends outside", () => {
+	const text = "0123456789abcdefghijklmnopqrstuvwxyz";
+	const spans = [
+		[2, 5, 0], [3, 15, 1], [20, 21, 0], [21, 22, 0],
+	].map(([start, end, clause]) => ({ start, end, clause }));
+	const snip = buildSnippet(text, spans, { pad: 1, cap: 8 });
+	assert.deepEqual(snip.segments, [{ t: "1", hit: false }, { t: "2345", hit: true }]);
 });
 
 test("segments concatenate back to the exact window slice", () => {
@@ -194,6 +313,31 @@ test("no positive spans → plain preview with correct flags", () => {
 	assert.equal(plain(snip), "short text");
 	assert.equal(snip.head, false);
 	assert.equal(snip.tail, false);
+	const huge = buildSnippet("🙂".repeat(150_000), [], { cap: 120 });
+	assert.equal(plain(huge), "🙂".repeat(120));
+	assert.equal(huge.head, false);
+	assert.equal(huge.tail, true);
+});
+
+test("large snippets center and shift their window in code points, not UTF-16 units", () => {
+	const opts = { pad: 4, cap: 20 };
+	const left = "🙂".repeat(80_000);
+	const right = "𠮷".repeat(80_000);
+	for (const [text, expected, head, tail] of [
+		[left + "cat" + right, "🙂".repeat(4) + "cat" + "𠮷".repeat(4), true, true],
+		["cat" + right, "cat" + "𠮷".repeat(8), false, true],
+		[left + "cat", "🙂".repeat(8) + "cat", true, false],
+	]) {
+		const snip = buildSnippet(text, spansIn(text, parseQuery("cat")), opts);
+		assert.equal(plain(snip), expected);
+		assert.deepEqual(snip.segments.filter((s) => s.hit), [{ t: "cat", hit: true }]);
+		assert.equal(snip.head, head);
+		assert.equal(snip.tail, tail);
+	}
+	const oversized = "甲🙂𠮷".repeat(31);
+	const text = left + oversized + right;
+	const snip = buildSnippet(text, spansIn(text, parseQuery(`"${oversized}"`)), opts);
+	assert.deepEqual(snip.segments, [{ t: Array.from(oversized).slice(36, 56).join(""), hit: true }]);
 });
 
 test("display text folds exactly like the search text, minus case", () => {
